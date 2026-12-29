@@ -96,10 +96,10 @@ function buildModelList() {
   // on OpenRouter often hit a shared rate limit.
   const chosen = String(AI_MODEL || "").split(",").map(function (m) { return m.trim(); }).filter(Boolean);
   const extra = [
-    "google/gemma-4-26b-a4b-it:free",
-    "z-ai/glm-5.3:free",
-    "nvidia/nemotron-3-ultra-550b-a55b:free",
-    "liquid/lfm-3-1.7b:free"
+    "openrouter/free",
+    "nvidia/nemotron-3.5-super-vl:free",
+    "google/gemma-4-31b-it:free",
+    "nvidia/nemotron-3.5-lightning:free"
   ];
   const list = [];
   chosen.concat(extra).forEach(function (m) {
@@ -240,10 +240,11 @@ ${RULES}`;
       try {
         const raw = await callModel(model, prompt);
         const parsed = parseJsonObject(raw);
-        const title = String(parsed.title || "").trim();
+        let title = String(parsed.title || "").replace(/\s+/g, " ").trim();
+        if (title.length > 70) title = title.slice(0, 70).replace(/\s+\S*$/, "").replace(/[.,;:!?-]+$/, "");
         const body = tidyBody(parsed.body);
         let excerpt = String(parsed.excerpt || "").replace(/\s+/g, " ").trim();
-        if (title.length < 4 || title.length > 140) throw new Error("Title length is out of range.");
+        if (title.length < 4) throw new Error("Title is too short.");
         if (body.length < 200) throw new Error("Body is too short.");
         if (!slugify(title)) throw new Error("Title has no usable words.");
         if (excerpt.length < 10) excerpt = fallbackExcerpt(body);
