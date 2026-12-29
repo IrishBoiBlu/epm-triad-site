@@ -16,22 +16,19 @@ Secrets:
 
 | Name | Value |
 | --- | --- |
-| `AI_API_KEY` | Key from your AI provider (OpenRouter) |
+| `AI_API_KEY` | Key from Google AI Studio (aistudio.google.com/apikey) |
 | `SUPABASE_SERVICE_KEY` | Supabase **secret** key (Project Settings → API keys) |
 
 Variables:
 
 | Name | Default | Value |
 | --- | --- | --- |
-| `AI_MODEL` | none | Model name from OpenRouter, e.g. `google/gemma-4-31b-it:free`. You can list more, separated by commas. |
-| `AI_BASE_URL` | `https://openrouter.ai/api/v1` | Any OpenAI-compatible address |
+| `AI_MODEL` | none | Model name, e.g. `gemini-3.8-flash`. You can list more, separated by commas. |
+| `AI_BASE_URL` | `https://generativelanguage.googleapis.com/v1beta/openai` | Any OpenAI-compatible address |
 | `AUTO_PUBLISH` | `false` | Set `true` only if you trust the drafts |
 
-`AI_MODEL` and `AI_BASE_URL` also work as secrets if you prefer.
-
-Free models on OpenRouter share a rate limit. When one model is busy, the
-script tries the next free model in its list. It prints `Model used: ...` when
-it succeeds.
+Free models are often busy. When one model refuses, the script tries the next
+free model in its list. It prints `Model used: ...` when it succeeds.
 
 The service key bypasses the security rules, so keep it in GitHub secrets only.
 Never put it in the website files.

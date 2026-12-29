@@ -12,7 +12,7 @@
  *   AI_API_KEY            (secret)  key for the AI provider
  *   AI_MODEL              (secret or variable) model name from the provider
  *   AI_BASE_URL           (optional) OpenAI-compatible base URL
- *                                    default: https://openrouter.ai/api/v1
+ *                                    default: https://generativelanguage.googleapis.com/v1beta/openai
  *   SUPABASE_URL          the project URL
  *   SUPABASE_SERVICE_KEY  (secret)  Supabase secret key. Server-side only.
  *   AUTO_PUBLISH          (optional) "true" publishes at once. Default: draft.
@@ -22,7 +22,7 @@ const SUPABASE_URL = (process.env.SUPABASE_URL || "").replace(/\/+$/, "");
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY || "";
 const AI_API_KEY = process.env.AI_API_KEY || "";
 const AI_MODEL = process.env.AI_MODEL || "";
-const AI_BASE_URL = (process.env.AI_BASE_URL || "https://openrouter.ai/api/v1").replace(/\/+$/, "");
+const AI_BASE_URL = (process.env.AI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta/openai").replace(/\/+$/, "");
 const AUTO_PUBLISH = String(process.env.AUTO_PUBLISH || "").toLowerCase() === "true";
 
 function need(name, value) {
@@ -100,14 +100,20 @@ function sleep(ms) {
 
 function buildModelList() {
   // Try the chosen model first, then other free models, because free models
-  // on OpenRouter often hit a shared rate limit.
+  // are often busy. The spare list depends on the provider.
   const chosen = String(AI_MODEL || "").split(",").map(function (m) { return m.trim(); }).filter(Boolean);
-  const extra = [
-    "openrouter/free",
-    "nvidia/nemotron-3.5-super-vl:free",
-    "google/gemma-4-31b-it:free",
-    "nvidia/nemotron-3.5-lightning:free"
-  ];
+  const extra = /openrouter\.ai/.test(AI_BASE_URL)
+    ? [
+      "openrouter/free",
+      "nvidia/nemotron-3.5-super-vl:free",
+      "google/gemma-4-31b-it:free",
+      "nvidia/nemotron-3.5-lightning:free"
+    ]
+    : [
+      "gemini-3.8-flash",
+      "gemini-3.5-flash-lite",
+      "gemini-2.5-flash-lite"
+    ];
   const list = [];
   chosen.concat(extra).forEach(function (m) {
     if (!list.includes(m)) list.push(m);
