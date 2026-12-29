@@ -16,3 +16,16 @@ window.EPM_CONFIG = {
   CONTACT_EMAIL: "info@epmtriad.com",
   CONTACT_PHONE: "(336) 408-8210"
 };
+
+/* The top contact banner is retired. Remove it if a page still shows it. */
+(function () {
+  function dropBanner() {
+    var bars = document.querySelectorAll(".utility");
+    for (var i = 0; i < bars.length; i++) bars[i].remove();
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", dropBanner);
+  } else {
+    dropBanner();
+  }
+})();
