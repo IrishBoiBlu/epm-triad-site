@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Staff dashboard | EPM Triad</title>
+<meta name="robots" content="noindex, nofollow" />
+<meta name="theme-color" content="#0E263C" />
+<link rel="icon" href="assets/img/logo.webp" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Mulish:wght@300;400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="assets/css/styles.css" />
+</head>
+<body>
+
+<header class="admin-header">
+  <div class="wrap">
+    <a href="index.html" aria-label="EPM Triad home"><img src="assets/img/logo-white.webp" alt="EPM Triad" /></a>
+    <div class="admin-user">
+      <span id="admin-email" hidden></span>
+      <a href="index.html" style="color:#C6D2DC;font-size:.8rem">View site</a>
+      <button type="button" id="logout-btn" hidden>Sign out</button>
+    </div>
+  </div>
+</header>
+
+<main class="admin-main">
+  <div class="wrap">
+
+    <!-- Database not configured -->
+    <section id="setup-view" hidden>
+      <div class="auth-card" style="margin:40px auto">
+        <img class="logo-sm" src="assets/img/logo.webp" alt="EPM Triad" />
+        <h1>Connect the database</h1>
+        <p class="sub">The dashboard needs a Supabase project before it can store requests or articles.</p>
+        <div class="setup-list">
+          <strong>Setup steps</strong>
+          <ol style="margin:8px 0 0 18px">
+            <li>Create a free project at <a href="https://supabase.com" target="_blank" rel="noopener noreferrer" style="color:#16539B">supabase.com</a>.</li>
+            <li>Run <code>supabase/schema.sql</code> in the SQL editor.</li>
+            <li>Copy the Project URL and anon key into <code>assets/js/config.js</code>.</li>
+            <li>Create your staff user in Authentication, then turn off new sign-ups.</li>
+            <li>Reload this page and sign in.</li>
+          </ol>
+        </div>
+        <a class="btn btn-ghost btn-block" href="index.html" style="margin-top:18px">Back to the site</a>
+      </div>
+    </section>
+
+    <!-- Login -->
+    <section id="auth-view" hidden>
+      <div class="auth-card" style="margin:40px auto">
+        <img class="logo-sm" src="assets/img/logo.webp" alt="EPM Triad" />
+        <h1>Staff sign in</h1>
+        <p class="sub">Use the account created in your Supabase project. Only staff accounts can read requests and edit articles.</p>
+        <form id="login-form" novalidate>
+          <div class="field">
+            <label for="login-email">Email</label>
+            <input id="login-email" name="email" type="email" autocomplete="username" required placeholder="you@epmtriad.com" />
+          </div>
+          <div class="field">
+            <label for="login-password">Password</label>
+            <input id="login-password" name="password" type="password" autocomplete="current-password" required placeholder="Your password" />
+          </div>
+          <button class="btn btn-primary btn-block" type="submit" id="login-submit">Sign in</button>
+          <p class="form-status" id="auth-status" role="status" aria-live="polite"></p>
+        </form>
+        <a class="back" href="index.html">Back to the site</a>
+      </div>
+    </section>
+
+    <!-- Dashboard -->
+    <section id="app-view" hidden>
+      <div class="admin-top">
+        <div>
+          <h1>Dashboard</h1>
+          <p>Requests from the website and the articles shown on it.</p>
+        </div>
+        <div class="muted" id="load-state" role="status" aria-live="polite"></div>
+      </div>
+      <div class="notice" id="admin-notice" role="status" aria-live="polite"></div>
+
+      <div class="stats">
+        <div class="stat"><div class="k">New requests</div><div class="v" id="stat-new">0</div></div>
+        <div class="stat"><div class="k">All requests</div><div class="v" id="stat-all">0</div></div>
+        <div class="stat"><div class="k">Published articles</div><div class="v" id="stat-posts">0</div></div>
+      </div>
+
+      <div class="tabs" role="tablist" aria-label="Dashboard sections">
+        <button class="tab" type="button" role="tab" id="tab-inquiries" aria-selected="true" aria-controls="panel-inquiries">Requests</button>
+        <button class="tab" type="button" role="tab" id="tab-posts" aria-selected="false" aria-controls="panel-posts">Articles</button>
+      </div>
+
+      <div id="panel-inquiries" class="panel active" role="tabpanel" aria-labelledby="tab-inquiries">
+        <div class="panel-card">
+          <div class="panel-head">
+            <h2>Website requests</h2>
+            <span class="muted">Only signed-in staff can read these.</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Received</th><th>Person</th><th>Type</th><th>Message</th><th>Status</th><th>Actions</th></tr>
+              </thead>
+              <tbody id="inquiries-body"></tbody>
+            </table>
+          </div>
+          <div class="admin-empty" id="inquiries-empty" hidden>No requests yet.</div>
+        </div>
+      </div>
+
+      <div id="panel-posts" class="panel" role="tabpanel" aria-labelledby="tab-posts">
+        <div class="panel-card">
+          <div class="panel-head">
+            <h2>Articles</h2>
+            <button class="btn btn-green" type="button" id="new-post-btn">New article</button>
+          </div>
+
+          <form id="post-form" class="admin-form" hidden novalidate>
+            <input type="hidden" id="post-id" />
+            <div class="grid">
+              <div class="field">
+                <label for="post-title">Title</label>
+                <input id="post-title" type="text" maxlength="140" required />
+              </div>
+              <div class="field">
+                <label for="post-slug">URL slug (optional)</label>
+                <input id="post-slug" type="text" maxlength="90" placeholder="made-from-the-title" />
+              </div>
+              <div class="field">
+                <label for="post-category">Category</label>
+                <input id="post-category" type="text" maxlength="40" placeholder="Owner Tips" />
+              </div>
+              <div class="field">
+                <label for="post-cover">Cover image URL</label>
+                <input id="post-cover" type="text" maxlength="500" placeholder="assets/img/building.jpg or https://…" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="post-excerpt">Short summary</label>
+              <input id="post-excerpt" type="text" maxlength="240" />
+            </div>
+            <div class="field">
+              <label for="post-body">Article text</label>
+              <textarea id="post-body" maxlength="20000" placeholder="Write plain text. Leave a blank line between paragraphs. Start a line with ## for a subheading."></textarea>
+            </div>
+            <label class="consent" style="color:#3D5265">
+              <input type="checkbox" id="post-published" checked />
+              <span>Published (visible on the public site)</span>
+            </label>
+            <div class="form-actions">
+              <button class="btn btn-primary" type="submit" id="save-post-btn">Save article</button>
+              <button class="btn btn-ghost" type="button" id="cancel-post-btn">Cancel</button>
+              <span class="muted" id="post-form-state"></span>
+            </div>
+          </form>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Title</th><th>Category</th><th>Status</th><th>Updated</th><th>Actions</th></tr>
+              </thead>
+              <tbody id="posts-body"></tbody>
+            </table>
+          </div>
+          <div class="admin-empty" id="posts-empty" hidden>No articles yet.</div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js" defer></script>
+<script src="assets/js/config.js" defer></script>
+<script src="assets/js/data.js" defer></script>
+<script src="assets/js/app.js" defer></script>
+<script src="assets/js/admin.js" defer></script>
+</body>
+</html>
