@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
   pages: write
   id-token: write
 
@@ -23,30 +23,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
-      - name: Add site images
-        run: |
-          set -e
-          if [ ! -s assets/img/hero.jpg ]; then
-            curl -fsSL -o assets/img/hero.jpg "https://tmpfiles.org/dl/wLAAEh7tx7BE/hero.jpg"
-            curl -fsSL -o assets/img/building.jpg "https://tmpfiles.org/dl/wCAGED7zxJhW/building.jpg"
-            curl -fsSL -o assets/img/interior.webp "https://tmpfiles.org/dl/wbAaE37ax54v/interior.webp"
-            curl -fsSL -o assets/img/logo.webp "https://tmpfiles.org/dl/wMAWEy7cxum1/logo.webp"
-            curl -fsSL -o assets/img/logo-white.webp "https://tmpfiles.org/dl/wMA0E67mxWP7/logo-white.webp"
-          fi
-          test -s assets/img/hero.jpg
-          test -s assets/img/logo.webp
-          ls -l assets/img
-
-      - name: Commit site images
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if ! git diff --quiet -- assets/img; then
-            git add assets/img
-            git commit -m "Add site images"
-            git push
-          fi
 
       - name: Configure Pages
         uses: actions/configure-pages@v5

@@ -1,0 +1,41 @@
+name: Add site images
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download images
+        run: |
+          set -e
+          mkdir -p assets/img
+          curl -fsSL -o assets/img/hero.jpg "https://tmpfiles.org/dl/wlAVE6yvtABz/hero.jpg"
+          curl -fsSL -o assets/img/building.jpg "https://tmpfiles.org/dl/weAlE8yutBsB/building.jpg"
+          curl -fsSL -o assets/img/interior.webp "https://tmpfiles.org/dl/wAAWEwygtMkD/interior.webp"
+          curl -fsSL -o assets/img/logo.webp "https://tmpfiles.org/dl/wQAmE3yPtjmI/logo.webp"
+          curl -fsSL -o assets/img/logo-white.webp "https://tmpfiles.org/dl/wAAlElyetUxO/logo-white.webp"
+          test -s assets/img/hero.jpg
+          test -s assets/img/logo.webp
+          ls -l assets/img
+
+      - name: Commit images
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/img
+          if git diff --cached --quiet; then
+            echo "Images already in the repository."
+          else
+            git commit -m "Add site images"
+            git push
+          fi
