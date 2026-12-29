@@ -16,3 +16,12 @@ window.EPM_CONFIG = {
   CONTACT_EMAIL: "info@epmtriad.com",
   CONTACT_PHONE: "(336) 408-8210"
 };
+
+/* The staff page also needs the Approve and "Generate 3 posts" controls. */
+(function () {
+  if (!document.getElementById("posts-body")) return;
+  var script = document.createElement("script");
+  script.src = "assets/js/admin-tools.js";
+  script.defer = true;
+  document.head.append(script);
+})();
