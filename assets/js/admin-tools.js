@@ -16,10 +16,10 @@
   }
 
   ready(function () {
-    var body = document.getElementById("posts-body");
-    var db = window.EPM && window.EPM.client;
-    if (!body || !db) return;
-
+    var body = null;
+    var db = null;
+    var tries = 0;
+    var started = false;
     var byTitle = {};
     var observer = new MutationObserver(patchRows);
     var notice = document.getElementById("admin-notice");
@@ -27,9 +27,23 @@
     var batchTimer = null;
     var batchChecks = 0;
 
-    addGenerateButton();
-    loadPosts();
-    observer.observe(body, { childList: true, subtree: true });
+    start();
+
+    // The other dashboard scripts may load after this one. Wait for them.
+    function start() {
+      body = document.getElementById("posts-body");
+      db = window.EPM && window.EPM.client;
+      if (!body || !db) {
+        tries++;
+        if (tries < 100) setTimeout(start, 100);
+        return;
+      }
+      if (started) return;
+      started = true;
+      addGenerateButton();
+      loadPosts();
+      observer.observe(body, { childList: true, subtree: true });
+    }
 
     /* ---------- small helpers ---------- */
 
