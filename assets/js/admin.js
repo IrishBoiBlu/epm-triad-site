@@ -99,6 +99,9 @@
     if (cancelBtn) cancelBtn.addEventListener("click", closeEditor);
     var postForm = document.getElementById("post-form");
     if (postForm) postForm.addEventListener("submit", savePost);
+
+    var genBtn = ensureGenerateButton();
+    if (genBtn) genBtn.addEventListener("click", requestBatch);
   }
 
   function applySession(next) {
@@ -325,17 +328,30 @@
 
       var cat = el("td", { text: post.category || "—" });
 
+      var planned = post.published_at ? new Date(post.published_at) : null;
+      var waiting = !!post.published && planned && planned.getTime() > Date.now();
       var status = document.createElement("td");
       var badge = el("span", {
-        className: "badge " + (post.published ? "contacted" : "closed"),
-        text: post.published ? "Published" : "Draft"
+        className: "badge " + (post.published ? (waiting ? "new" : "contacted") : "closed"),
+        text: post.published ? (waiting ? "Scheduled" : "Published") : "Draft"
       });
       status.append(badge);
+      if (!post.published || waiting) {
+        status.append(el("div", {
+          className: "muted",
+          text: (waiting ? "Goes live " : "Planned for ") + shortDate(post.published_at)
+        }));
+      }
 
       var updated = el("td", { text: shortDate(post.updated_at || post.created_at) });
 
       var actions = document.createElement("td");
       var actionsWrap = el("div", { className: "row-actions" });
+      if (!post.published) {
+        var approve = el("button", { className: "mini-btn", type: "button", text: "Approve" });
+        approve.addEventListener("click", function () { approvePost(post, approve); });
+        actionsWrap.append(approve);
+      }
       var edit = el("button", { className: "mini-btn", type: "button", text: "Edit" });
       edit.addEventListener("click", function () { openEditor(post); });
       var del = el("button", { className: "mini-btn danger", type: "button", text: "Delete" });
@@ -429,6 +445,119 @@
       }
     } finally {
       btn.disabled = false;
+    }
+  }
+
+  /* ---------- article requests (3 drafts at a time) ---------- */
+
+  function ensureGenerateButton() {
+    var existing = document.getElementById("gen-posts-btn");
+    if (existing) return existing;
+    var newBtn = document.getElementById("new-post-btn");
+    if (!newBtn || !newBtn.parentNode) return null;
+
+    var wrap = document.createElement("div");
+    wrap.style.cssText = "display:flex;gap:8px;align-items:center;flex-wrap:wrap";
+
+    var state = document.createElement("span");
+    state.id = "gen-state";
+    state.className = "muted";
+    state.setAttribute("role", "status");
+    state.setAttribute("aria-live", "polite");
+
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = "gen-posts-btn";
+    btn.className = "btn btn-ghost";
+    btn.textContent = "Generate 3 posts";
+
+    wrap.append(state, btn);
+    newBtn.parentNode.insertBefore(wrap, newBtn);
+    return btn;
+  }
+
+  var batchTimer = null;
+  var batchChecks = 0;
+
+  async function requestBatch() {
+    var btn = document.getElementById("gen-posts-btn");
+    var state = document.getElementById("gen-state");
+    if (!btn || !session) return;
+    btn.disabled = true;
+    if (state) state.textContent = "Sending the request…";
+    try {
+      var res = await db.from("article_batches").insert([{
+        post_count: 3,
+        requested_by: session.user && session.user.email ? session.user.email : "staff"
+      }]).select("id");
+      if (res.error) throw res.error;
+      var batch = res.data && res.data[0];
+      if (state) state.textContent = "In the queue. This page checks for the drafts.";
+      notify("ok", "3 new posts are queued. They arrive as drafts, one for each of the next three weeks.");
+      watchBatch(batch ? batch.id : null);
+    } catch (err) {
+      console.error(err);
+      if (state) state.textContent = "";
+      notify("err", "Could not send the request. " + (err.message || ""));
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function watchBatch(id) {
+    var state = document.getElementById("gen-state");
+    clearInterval(batchTimer);
+    batchChecks = 0;
+    batchTimer = setInterval(async function () {
+      batchChecks++;
+      if (batchChecks > 40) {
+        clearInterval(batchTimer);
+        if (state) state.textContent = "Still working. Reload the page in a few minutes.";
+        return;
+      }
+      try {
+        var res = id
+          ? await db.from("article_batches").select("status").eq("id", id).limit(1)
+          : await db.from("article_batches").select("status").order("created_at", { ascending: false }).limit(1);
+        if (res.error) throw res.error;
+        var batch = res.data && res.data[0];
+        if (!batch) return;
+        if (state) {
+          if (batch.status === "queued") state.textContent = "In the queue. Usually under 15 minutes.";
+          else if (batch.status === "running") state.textContent = "Writing the drafts now…";
+          else if (batch.status === "done") state.textContent = "Drafts ready.";
+          else state.textContent = "The last request did not finish. Try again.";
+        }
+        if (batch.status === "done" || batch.status === "failed") {
+          clearInterval(batchTimer);
+          await loadAll();
+          if (batch.status === "done") notify("ok", "New drafts are ready. Read them, then click Approve.");
+        }
+      } catch (err) {
+        console.error(err);
+        clearInterval(batchTimer);
+      }
+    }, 30000);
+  }
+
+  async function approvePost(post, btn) {
+    if (btn) { btn.disabled = true; btn.textContent = "Approving…"; }
+    try {
+      var res = await db.from("posts").update({ published: true, updated_at: new Date().toISOString() }).eq("id", post.id);
+      if (res.error) throw res.error;
+      post.published = true;
+      renderPosts();
+      renderStats();
+      var planned = post.published_at ? new Date(post.published_at) : null;
+      if (planned && planned.getTime() > Date.now()) {
+        notify("ok", "Article approved. It goes live on " + shortDate(post.published_at) + ".");
+      } else {
+        notify("ok", "Article approved and live on the site.");
+      }
+    } catch (err) {
+      console.error(err);
+      notify("err", "Could not approve the article.");
+      if (btn) { btn.disabled = false; btn.textContent = "Approve"; }
     }
   }
 
