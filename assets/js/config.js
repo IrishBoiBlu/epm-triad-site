@@ -13,7 +13,7 @@ window.EPM_CONFIG = {
   SUPABASE_URL: "https://swbbphrsdwzuauhwgrzl.supabase.co",
   SUPABASE_ANON_KEY: "sb_publishable_T255WjadMjacdohPERTrSw_kNA3wwRs",
   SITE_NAME: "EPM Triad",
-  CONTACT_EMAIL: "info@epmtriad.com",
+  CONTACT_EMAIL: "info@epmtriadinc.com",
   CONTACT_PHONE: "(336) 408-8210"
 };
 
