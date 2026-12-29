@@ -19,14 +19,21 @@ jobs:
         run: |
           set -e
           mkdir -p assets/img
-          curl -fsSL -o assets/img/hero.jpg "https://tmpfiles.org/dl/wlAVE6yvtABz/hero.jpg"
-          curl -fsSL -o assets/img/building.jpg "https://tmpfiles.org/dl/weAlE8yutBsB/building.jpg"
-          curl -fsSL -o assets/img/interior.webp "https://tmpfiles.org/dl/wAAWEwygtMkD/interior.webp"
-          curl -fsSL -o assets/img/logo.webp "https://tmpfiles.org/dl/wQAmE3yPtjmI/logo.webp"
-          curl -fsSL -o assets/img/logo-white.webp "https://tmpfiles.org/dl/wAAlElyetUxO/logo-white.webp"
-          test -s assets/img/hero.jpg
-          test -s assets/img/logo.webp
+          curl -fsSL -o assets/img/hero.jpg "https://envs.sh/DaF5m0Gz.jpg"
+          curl -fsSL -o assets/img/building.jpg "https://envs.sh/dsxVOqAq.jpg"
+          curl -fsSL -o assets/img/interior.webp "https://envs.sh/iU7t2WRq.webp"
+          curl -fsSL -o assets/img/logo.webp "https://envs.sh/lgLyWgha.webp"
+          curl -fsSL -o assets/img/logo-white.webp "https://envs.sh/ZRHBnafI.webp"
+
+      - name: Check the images
+        run: |
+          set -e
           ls -l assets/img
+          test "$(stat -c%s assets/img/hero.jpg)" -gt 30000
+          test "$(stat -c%s assets/img/building.jpg)" -gt 15000
+          test "$(stat -c%s assets/img/interior.webp)" -gt 8000
+          test "$(stat -c%s assets/img/logo.webp)" -gt 4000
+          test "$(stat -c%s assets/img/logo-white.webp)" -gt 4000
 
       - name: Commit images
         run: |
@@ -34,7 +41,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add assets/img
           if git diff --cached --quiet; then
-            echo "Images already in the repository."
+            echo "Images already correct."
           else
             git commit -m "Add site images"
             git push
