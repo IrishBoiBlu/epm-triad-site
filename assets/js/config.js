@@ -17,11 +17,19 @@ window.EPM_CONFIG = {
   CONTACT_PHONE: "(336) 408-8210"
 };
 
-/* The staff page also needs the Approve and "Generate 3 posts" controls. */
+/* The staff page also needs the Approve and "Generate 3 posts" controls.
+   Wait for the dashboard scripts, then load them. */
 (function () {
   if (!document.getElementById("posts-body")) return;
-  var script = document.createElement("script");
-  script.src = "assets/js/admin-tools.js";
-  script.defer = true;
-  document.head.append(script);
+  var tries = 0;
+  (function wait() {
+    if (window.EPM && window.EPM.client) {
+      var script = document.createElement("script");
+      script.src = "assets/js/admin-tools.js";
+      document.head.append(script);
+      return;
+    }
+    tries++;
+    if (tries < 100) setTimeout(wait, 100);
+  })();
 })();
