@@ -1,13 +1,24 @@
 name: Weekly article draft
 
-# Creates one new article as a draft for staff review.
-# Turn on the schedule from the Actions tab after you add the secrets.
+# Creates new articles as drafts for staff review.
+# - Every Tuesday at 13:00 UTC: one new draft.
+# - Every 15 minutes: checks the staff dashboard for a "generate 3 posts"
+#   request and writes those drafts.
+# - By hand from the Actions tab, with a choice of mode.
 
 on:
   schedule:
-    # Every Tuesday at 13:00 UTC (9:00 am in Winston-Salem during summer time).
     - cron: "0 13 * * 2"
+    - cron: "*/15 * * * *"
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "What to write"
+        type: choice
+        default: weekly
+        options:
+          - weekly
+          - queue
 
 permissions:
   contents: read
@@ -22,12 +33,14 @@ jobs:
         with:
           node-version: 20
 
-      - name: Write one draft article
-        run: node scripts/generate-article.mjs
+      - name: Write article drafts
+        run: node scripts/run-queue.mjs
         env:
           SUPABASE_URL: https://swbbphrsdwzuauhwgrzl.supabase.co
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           AI_API_KEY: ${{ secrets.AI_API_KEY }}
           AI_MODEL: ${{ secrets.AI_MODEL || vars.AI_MODEL }}
-          AI_BASE_URL: ${{ vars.AI_BASE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai' }}
-          AUTO_PUBLISH: ${{ vars.AUTO_PUBLISH || 'false' }}
+          AI_BASE_URL: ${{ vars.AI_BASE_URL || 'https://openrouter.ai/api/v1' }}
+          AUTO_PUBLISH: false
+          SCHEDULE: ${{ github.event.schedule }}
+          MODE: ${{ inputs.mode }}
