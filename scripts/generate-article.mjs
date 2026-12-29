@@ -82,6 +82,7 @@ Hard rules:
 - Do not use markdown bold, links, lists with asterisks, or emoji. Subheadings may start with "## ".
 - Never use the words "as an AI", "delve", "unlock", "elevate", or "in today's fast-paced world".
 - Write a real title and a real excerpt. Never copy the labels or the instructions into your answer. Never write placeholder text such as [title].
+- Write the article only. Do not write notes, a plan, or a word count.
 
 The body must be 450 to 650 words. Separate paragraphs with a blank line. Use two or three "## " subheadings. End with one short line that says the article is general information, not legal or accounting advice.
 
@@ -179,6 +180,7 @@ async function callModel(model, prompt) {
     body: JSON.stringify({
       model: model,
       temperature: 0.7,
+      reasoning: { exclude: true },
       max_tokens: 4000,
       messages: [
         { role: "system", content: "You are a careful editor who writes plain, accurate general advice. You follow the shape the user asks for." },
@@ -274,6 +276,7 @@ ${RULES}`;
         const wordCount = body.split(/\s+/).filter(Boolean).length;
         if (wordCount < 300) throw new Error("Body is too short (" + wordCount + " words).");
         if (wordCount > 1200) throw new Error("Body is too long (" + wordCount + " words).");
+        if (/\bword count\b|\bconstraints check\b|\bhard rules\b/i.test(body)) throw new Error("Body looks like the model's notes.");
         if (!slugify(title)) throw new Error("Title has no usable words.");
         if (excerpt.length < 10) excerpt = fallbackExcerpt(body);
         if (excerpt.length > 240) excerpt = excerpt.slice(0, 237).replace(/\s+\S*$/, "") + "...";
