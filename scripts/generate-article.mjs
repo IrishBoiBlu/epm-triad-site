@@ -180,7 +180,6 @@ async function callModel(model, prompt) {
     body: JSON.stringify({
       model: model,
       temperature: 0.7,
-      reasoning: { exclude: true },
       max_tokens: 4000,
       messages: [
         { role: "system", content: "You are a careful editor who writes plain, accurate general advice. You follow the shape the user asks for." },
