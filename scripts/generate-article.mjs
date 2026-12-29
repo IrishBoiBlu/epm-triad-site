@@ -81,8 +81,11 @@ Hard rules:
 - Keep advice general and practical. Mention that rules differ by state and lease when the topic touches law or leases.
 - Do not use markdown bold, links, lists with asterisks, or emoji. Subheadings may start with "## ".
 - Never use the words "as an AI", "delve", "unlock", "elevate", or "in today's fast-paced world".
+- Write a real title and a real excerpt. Never copy the labels or the instructions into your answer. Never write placeholder text such as [title].
 
 The body must be 450 to 650 words. Separate paragraphs with a blank line. Use two or three "## " subheadings. End with one short line that says the article is general information, not legal or accounting advice.
+
+Do not show your thinking, your notes, or a plan. Do not explain what you will do. Start your answer with the word TITLE.
 
 Return your answer in exactly this shape, with these three labels at the start of a line and nothing else:
 TITLE: one line, under 70 characters
@@ -267,7 +270,10 @@ ${RULES}`;
         const body = tidyBody(parsed.body);
         let excerpt = String(parsed.excerpt || "").replace(/\s+/g, " ").trim();
         if (title.length < 4) throw new Error("Title is too short.");
-        if (body.length < 400) throw new Error("Body is too short.");
+        if (/\[|\]|\btitle\b/i.test(title)) throw new Error("Title looks like placeholder text.");
+        const wordCount = body.split(/\s+/).filter(Boolean).length;
+        if (wordCount < 300) throw new Error("Body is too short (" + wordCount + " words).");
+        if (wordCount > 1200) throw new Error("Body is too long (" + wordCount + " words).");
         if (!slugify(title)) throw new Error("Title has no usable words.");
         if (excerpt.length < 10) excerpt = fallbackExcerpt(body);
         if (excerpt.length > 240) excerpt = excerpt.slice(0, 237).replace(/\s+\S*$/, "") + "...";
