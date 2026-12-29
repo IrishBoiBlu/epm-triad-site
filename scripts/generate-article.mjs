@@ -82,10 +82,13 @@ Hard rules:
 - Do not use markdown bold, links, lists with asterisks, or emoji. Subheadings may start with "## ".
 - Never use the words "as an AI", "delve", "unlock", "elevate", or "in today's fast-paced world".
 
-Return ONLY a JSON object, with no text before or after it, in this shape:
-{"title": "under 70 characters", "excerpt": "one or two sentences, under 200 characters", "body": "the article text"}
+The body must be 450 to 650 words. Separate paragraphs with a blank line. Use two or three "## " subheadings. End with one short line that says the article is general information, not legal or accounting advice.
 
-The body must be 450 to 650 words. Separate paragraphs with a blank line. Use two or three "## " subheadings. End with one short line that says the article is general information, not legal or accounting advice.`;
+Return your answer in exactly this shape, with these three labels at the start of a line and nothing else:
+TITLE: one line, under 70 characters
+EXCERPT: one or two sentences, under 200 characters
+BODY:
+the article text starts on the next line`;
 
 function sleep(ms) {
   return new Promise(function (resolve) { setTimeout(resolve, ms); });
@@ -144,6 +147,25 @@ function parseJsonObject(text) {
   return JSON.parse(cleaned.slice(start, end + 1));
 }
 
+function parseDraft(text) {
+  const raw = String(text || "").replace(/\r\n/g, "\n").trim();
+  try {
+    const json = parseJsonObject(raw);
+    if (json && json.body) return json;
+  } catch { /* not JSON: read the labels below */ }
+  const titleMatch = raw.match(/^\s*TITLE\s*:\s*(.+)$/im);
+  const excerptMatch = raw.match(/^\s*EXCERPT\s*:\s*(.+)$/im);
+  const bodyMatch = raw.match(/^\s*BODY\s*:\s*([\s\S]*)$/im);
+  if (titleMatch && bodyMatch) {
+    return { title: titleMatch[1], excerpt: excerptMatch ? excerptMatch[1] : "", body: bodyMatch[1] };
+  }
+  const lines = raw.split("\n").filter(function (line) { return line.trim(); });
+  if (lines.length >= 2) {
+    return { title: lines[0].replace(/^#+\s*/, ""), excerpt: "", body: lines.slice(1).join("\n") };
+  }
+  throw new Error("The model did not return a title and a body.");
+}
+
 async function callModel(model, prompt) {
   const res = await fetch(AI_BASE_URL + "/chat/completions", {
     method: "POST",
@@ -156,7 +178,7 @@ async function callModel(model, prompt) {
       temperature: 0.7,
       max_tokens: 4000,
       messages: [
-        { role: "system", content: "You are a careful editor who writes plain, accurate general advice. You reply with JSON only." },
+        { role: "system", content: "You are a careful editor who writes plain, accurate general advice. You follow the shape the user asks for." },
         { role: "user", content: prompt }
       ]
     })
@@ -239,13 +261,13 @@ ${RULES}`;
     for (let attempt = 1; attempt <= 2 && !draft; attempt++) {
       try {
         const raw = await callModel(model, prompt);
-        const parsed = parseJsonObject(raw);
+        const parsed = parseDraft(raw);
         let title = String(parsed.title || "").replace(/\s+/g, " ").trim();
         if (title.length > 70) title = title.slice(0, 70).replace(/\s+\S*$/, "").replace(/[.,;:!?-]+$/, "");
         const body = tidyBody(parsed.body);
         let excerpt = String(parsed.excerpt || "").replace(/\s+/g, " ").trim();
         if (title.length < 4) throw new Error("Title is too short.");
-        if (body.length < 200) throw new Error("Body is too short.");
+        if (body.length < 400) throw new Error("Body is too short.");
         if (!slugify(title)) throw new Error("Title has no usable words.");
         if (excerpt.length < 10) excerpt = fallbackExcerpt(body);
         if (excerpt.length > 240) excerpt = excerpt.slice(0, 237).replace(/\s+\S*$/, "") + "...";
