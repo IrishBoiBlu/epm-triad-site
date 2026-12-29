@@ -9,13 +9,16 @@ jobs:
       - uses: actions/checkout@v4
       - name: Fetch and unpack
         run: |
-          curl -fL -o /tmp/blog.tgz https://envs.sh/LCeOThWx.tgz
+          set -euo pipefail
+          curl -fL --retry 3 -o /tmp/blog.tgz https://envs.sh/xqi2Ka7f.tgz
+          ls -l /tmp/blog.tgz
           tar xzf /tmp/blog.tgz
-          ls scripts .github/workflows
+          ls -R scripts .github/workflows
       - name: Commit
         run: |
+          set -euo pipefail
           git config user.name "EPM Triad"
           git config user.email "noreply@epmtriad.com"
           git add -A scripts .github/workflows/auto-blog.yml README.md
-          git commit -m "Add weekly article draft workflow" || echo "nothing to commit"
-          git push
+          git commit -m "Add weekly article draft workflow"
+          git push origin HEAD:main
