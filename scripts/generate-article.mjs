@@ -87,6 +87,27 @@ Return ONLY a JSON object, with no text before or after it, in this shape:
 
 The body must be 450 to 650 words. Separate paragraphs with a blank line. Use two or three "## " subheadings. End with one short line that says the article is general information, not legal or accounting advice.`;
 
+function sleep(ms) {
+  return new Promise(function (resolve) { setTimeout(resolve, ms); });
+}
+
+function buildModelList() {
+  // Try the chosen model first, then other free models, because free models
+  // on OpenRouter often hit a shared rate limit.
+  const chosen = String(AI_MODEL || "").split(",").map(function (m) { return m.trim(); }).filter(Boolean);
+  const extra = [
+    "google/gemma-4-26b-a4b-it:free",
+    "z-ai/glm-5.3:free",
+    "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "liquid/lfm-3-1.7b:free"
+  ];
+  const list = [];
+  chosen.concat(extra).forEach(function (m) {
+    if (!list.includes(m)) list.push(m);
+  });
+  return list;
+}
+
 function slugify(text) {
   return String(text || "")
     .toLowerCase()
@@ -123,7 +144,7 @@ function parseJsonObject(text) {
   return JSON.parse(cleaned.slice(start, end + 1));
 }
 
-async function callModel(prompt) {
+async function callModel(model, prompt) {
   const res = await fetch(AI_BASE_URL + "/chat/completions", {
     method: "POST",
     headers: {
@@ -131,9 +152,9 @@ async function callModel(prompt) {
       "Content-Type": "application/json"
     },
     body: JSON.stringify({
-      model: AI_MODEL,
+      model: model,
       temperature: 0.7,
-      max_tokens: 2000,
+      max_tokens: 4000,
       messages: [
         { role: "system", content: "You are a careful editor who writes plain, accurate general advice. You reply with JSON only." },
         { role: "user", content: prompt }
@@ -144,8 +165,18 @@ async function callModel(prompt) {
   if (!res.ok) throw new Error("AI " + res.status + ": " + text.slice(0, 400));
   let data;
   try { data = JSON.parse(text); } catch { throw new Error("AI returned a non-JSON response."); }
-  const content = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
-  if (!content) throw new Error("AI returned an empty reply.");
+  const choice = data && data.choices && data.choices[0];
+  const message = choice && choice.message ? choice.message : {};
+  let content = message.content;
+  if (!content) {
+    // Some models put the text in a reasoning field.
+    content = message.reasoning || message.reasoning_content || "";
+  }
+  if (!content || !String(content).trim()) {
+    const reason = choice && choice.finish_reason ? choice.finish_reason : "unknown";
+    const keys = Object.keys(message).join(",") || "none";
+    throw new Error("AI returned an empty reply (finish: " + reason + ", fields: " + keys + ").");
+  }
   return content;
 }
 
@@ -202,22 +233,28 @@ ${RULES}`;
 
   let draft = null;
   let lastError = null;
-  for (let attempt = 1; attempt <= 2 && !draft; attempt++) {
-    try {
-      const raw = await callModel(prompt);
-      const parsed = parseJsonObject(raw);
-      const title = String(parsed.title || "").trim();
-      const body = tidyBody(parsed.body);
-      let excerpt = String(parsed.excerpt || "").replace(/\s+/g, " ").trim();
-      if (title.length < 4 || title.length > 140) throw new Error("Title length is out of range.");
-      if (body.length < 200) throw new Error("Body is too short.");
-      if (!slugify(title)) throw new Error("Title has no usable words.");
-      if (excerpt.length < 10) excerpt = fallbackExcerpt(body);
-      if (excerpt.length > 240) excerpt = excerpt.slice(0, 237).replace(/\s+\S*$/, "") + "...";
-      draft = { title, excerpt, body };
-    } catch (err) {
-      lastError = err;
-      console.warn("Attempt " + attempt + " failed: " + err.message);
+  const models = buildModelList();
+  for (let i = 0; i < models.length && !draft; i++) {
+    const model = models[i];
+    for (let attempt = 1; attempt <= 2 && !draft; attempt++) {
+      try {
+        const raw = await callModel(model, prompt);
+        const parsed = parseJsonObject(raw);
+        const title = String(parsed.title || "").trim();
+        const body = tidyBody(parsed.body);
+        let excerpt = String(parsed.excerpt || "").replace(/\s+/g, " ").trim();
+        if (title.length < 4 || title.length > 140) throw new Error("Title length is out of range.");
+        if (body.length < 200) throw new Error("Body is too short.");
+        if (!slugify(title)) throw new Error("Title has no usable words.");
+        if (excerpt.length < 10) excerpt = fallbackExcerpt(body);
+        if (excerpt.length > 240) excerpt = excerpt.slice(0, 237).replace(/\s+\S*$/, "") + "...";
+        draft = { title, excerpt, body };
+        console.log("Model used: " + model);
+      } catch (err) {
+        lastError = err;
+        console.warn("Attempt " + attempt + " with " + model + " failed: " + err.message);
+        if (attempt < 2) await sleep(4000);
+      }
     }
   }
   if (!draft) {
