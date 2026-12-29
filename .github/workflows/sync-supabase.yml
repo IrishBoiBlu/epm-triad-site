@@ -1,0 +1,21 @@
+name: Sync supabase folder
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and unpack
+        run: |
+          curl -fL -o /tmp/sb.tgz https://envs.sh/ASeV8Vur.tgz
+          tar xzf /tmp/sb.tgz
+          ls -R supabase
+      - name: Commit
+        run: |
+          git config user.name "EPM Triad"
+          git config user.email "noreply@epmtriad.com"
+          git add -A supabase
+          git commit -m "Add connection test migration and synced settings" || echo "nothing to commit"
+          git push
