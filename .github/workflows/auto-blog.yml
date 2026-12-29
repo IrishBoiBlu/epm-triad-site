@@ -1,6 +1,7 @@
 name: Weekly article draft
 
 # Creates one new article as a draft for staff review.
+# Turn on the schedule from the Actions tab after you add the secrets.
 
 on:
   schedule:
@@ -27,6 +28,6 @@ jobs:
           SUPABASE_URL: https://swbbphrsdwzuauhwgrzl.supabase.co
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
           AI_API_KEY: ${{ secrets.AI_API_KEY }}
-          AI_MODEL: ${{ secrets.AI_MODEL }}
-          AI_BASE_URL: ${{ vars.AI_BASE_URL || 'https://inference.baseten.co/v1' }}
+          AI_MODEL: ${{ secrets.AI_MODEL || vars.AI_MODEL }}
+          AI_BASE_URL: ${{ vars.AI_BASE_URL || 'https://openrouter.ai/api/v1' }}
           AUTO_PUBLISH: ${{ vars.AUTO_PUBLISH || 'false' }}
